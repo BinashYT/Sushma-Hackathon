@@ -2,31 +2,54 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/utils/supabase/client";
-import { useLanguage } from "./language-provider";
+import { useT } from "@/lib/i18n/LanguageProvider";
 
 export default function ReportActions({report,comments:initialComments=[]}) {
-  const supabase=useMemo(()=>createClient(),[]); const {lang}=useLanguage(); const t=lang==="ne";
+  const supabase=useMemo(()=>createClient(),[]); const {t}=useT();
   const [user,setUser]=useState(null); const [comments,setComments]=useState(initialComments); const [busy,setBusy]=useState(false); const [members,setMembers]=useState([]); const [error,setError]=useState("");
+  const [reacted,setReacted]=useState(false); const [reactionCount,setReactionCount]=useState(report.me_too_count||0);
   useEffect(()=>{supabase.auth.getUser().then(({data})=>setUser(data.user));},[supabase]);
-  async function requireLogin(){if(!user){setError(t?"पहिले लगइन गर्नुहोस्।":"Please log in first.");return false;}return true;}
+  useEffect(()=>{
+    if(!user)return;
+    supabase.from("report_reactions").select("report_id").eq("report_id",report.id).eq("user_id",user.id).maybeSingle().then(({data})=>setReacted(Boolean(data)));
+  },[user,report.id,supabase]);
+  async function requireLogin(){if(!user){setError(t("ask.loginRequired"));return false;}return true;}
   async function addComment(e){e.preventEvent?.();e.preventDefault();if(!await requireLogin())return;const body=new FormData(e.currentTarget).get("body");const anon=new FormData(e.currentTarget).get("anonymous")==="on";setBusy(true);const {data,error}=await supabase.from("comments").insert({report_id:report.id,author_id:anon?null:user.id,is_anonymous:anon,body}).select("*").single();setBusy(false);if(error)setError(error.message);else setComments(c=>[data,...c]);e.currentTarget.reset();}
   async function meToo(e){e.preventDefault();if(!await requireLogin())return;setBusy(true);const details=new FormData(e.currentTarget).get("details");const {error}=await supabase.rpc("add_me_too",{p_report_id:report.id,p_details:details});setBusy(false);if(error)setError(error.message);else{setComments(c=>[{body:details||"I experienced the same scam",created_at:new Date().toISOString()},...c]);window.location.reload();}}
-  async function join(){if(!await requireLogin())return;setBusy(true);const {error}=await supabase.from("group_members").insert({report_id:report.id,user_id:user.id});if(error)setError(error.message==="duplicate key value violates unique constraint \"group_members_report_id_user_id_key\""?"तपाईं पहिले नै सामेल हुनुहुन्छ।":"");setBusy(false);await loadMembers();}
+  async function toggleReaction(){
+    if(!await requireLogin())return;
+    setBusy(true);
+    const {data,error}=await supabase.rpc("toggle_report_reaction",{p_report_id:report.id});
+    setBusy(false);
+    if(error){setError(error.message);return;}
+    const result=Array.isArray(data)?data[0]:data;
+    if(result){setReacted(result.reacted);setReactionCount(result.reaction_count);}
+  }
+  async function join(){if(!await requireLogin())return;setBusy(true);const {error}=await supabase.from("group_members").insert({report_id:report.id,user_id:user.id});if(error)setError(error.message);setBusy(false);await loadMembers();}
   async function loadMembers(){const {data}=await supabase.from("group_members").select("user_id,profiles(display_name)").eq("report_id",report.id);setMembers(data||[]);}
   useEffect(()=>{if(user)loadMembers();},[user]);
-  async function flag(){if(!await requireLogin())return;const reason=prompt(t?"गलत रिपोर्टको कारण:":"Reason this should be removed?");if(!reason)return;await supabase.from("flags").insert({target_type:"report",target_id:report.id,reason,created_by:user.id});setError(t?"झण्डा पेश भयो।":"Report flagged for review.");}
+  async function flag(){if(!await requireLogin())return;const reason=prompt(t("report.flag"));if(!reason)return;await supabase.from("flags").insert({target_type:"report",target_id:report.id,reason,created_by:user.id});setError(t("report.flag"));}
   return (
     <div className="space-y-5">
       {error&&<div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
-      <div className="flex flex-wrap gap-3">
-        <button onClick={join} disabled={busy} className="rounded-full bg-[#003893] px-5 py-3 font-bold text-white">{t?"यस समूहमा सामेल हुनुहोस्":"Join this group"}</button>
-        <form onSubmit={meToo} className="flex flex-wrap gap-2"><input name="details" placeholder={t?"मलाई पनि भयो":"It happened to me too"} className="rounded-full border border-[#DDD3C8] px-4"/><button className="rounded-full bg-[#FDE8EC] px-5 py-3 font-bold text-[#DC143C]">{t?"मलाई पनि भयो":"Me too"}</button></form>
-        <button onClick={flag} className="rounded-full border px-5 py-3 text-sm">{t?"गलत रिपोर्ट रिपोर्ट गर्नुहोस्":"Flag"}</button>
+      <div className="rounded-[20px] border border-[#E8DED5] bg-white p-4 shadow-[0_8px_24px_rgba(72,58,45,.05)]">
+        <div className="flex flex-wrap items-center gap-3">
+          <button onClick={toggleReaction} disabled={busy} aria-pressed={reacted} className={`flex items-center gap-2 rounded-full px-5 py-3 font-bold transition ${reacted?"bg-[#DC143C] text-white shadow-[0_8px_18px_rgba(220,20,60,.16)]":"bg-[#FFF1F3] text-[#DC143C] hover:bg-[#FDE6EA]"}`}>
+            <span className="text-lg" aria-hidden="true">{reacted?"♥":"♡"}</span>{t("report.meToo")} <b>{reactionCount}</b>
+          </button>
+          <button onClick={join} disabled={busy} className="rounded-full bg-[#003893] px-5 py-3 font-bold text-white">{t("report.join")}</button>
+          <button onClick={flag} className="ml-auto rounded-full border border-[#DDD3C8] px-4 py-3 text-sm font-bold text-[#68737F]">{t("report.flag")}</button>
+        </div>
       </div>
-      {members.length>0&&<div className="rounded-xl border border-[#E8DED5] bg-white p-4"><b>{t?"सामेल व्यक्तिहरू":"Affected people"}</b><div className="mt-3 flex flex-wrap gap-2">{members.map((m,i)=><span key={i} className="rounded-full bg-[#EEF3FF] px-3 py-1 text-sm">{m.profiles?.display_name||"Community member"}</span>)}</div></div>}
-      <div className="rounded-xl border border-[#E8DED5] bg-white p-4"><b>{t?"टिप्पणीहरू":"Comments"}</b>
-        <form onSubmit={addComment} className="mt-3 flex gap-2"><input name="body" required placeholder={t?"टिप्पणी लेख्नुहोस्":"Write a comment"} className="min-w-0 flex-1 rounded-xl border border-[#DDD3C8] px-4"/><input type="hidden" name="anonymous" value=""/><button className="rounded-full bg-[#DC143C] px-4 py-2 text-sm font-bold text-white">{t?"पेस गर्नुहोस्":"Post"}</button></form>
-        <div className="mt-4 space-y-3">{comments.map((c,i)=><div key={c.id||i} className="rounded-lg bg-[#FFF9F3] p-3 text-sm"><b>{c.is_anonymous?"Anonymous":c.author_id?"Community member":"Community member"}</b><p className="mt-1">{c.body}</p></div>)}</div>
+      {members.length>0&&<div className="rounded-xl border border-[#E8DED5] bg-white p-4"><b>{t("report.affected")}</b><div className="mt-3 flex flex-wrap gap-2">{members.map((m,i)=><span key={i} className="rounded-full bg-[#EEF3FF] px-3 py-1 text-sm">{m.profiles?.display_name||t("report.member")}</span>)}</div></div>}
+      <div id="comments" className="scroll-mt-28 rounded-[20px] border border-[#E8DED5] bg-white p-5 shadow-[0_8px_24px_rgba(72,58,45,.05)]"><div className="flex items-center justify-between"><b className="text-lg">{t("report.comments")}</b><span className="rounded-full bg-[#EEF3FF] px-3 py-1 text-xs font-bold text-[#003893]">{comments.length}</span></div>
+        <form onSubmit={addComment} className="mt-4 flex items-center gap-2">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#EEF3FF] text-sm font-bold text-[#003893]">{user?"Y":"A"}</span>
+          <input name="body" required placeholder={t("report.commentPlaceholder")} className="min-w-0 flex-1 rounded-full border border-[#DDD3C8] bg-[#FFFDFB] px-4 py-3 outline-none focus:border-[#003893]"/>
+          <label className="hidden items-center gap-2 text-xs text-[#68737F] sm:flex"><input type="checkbox" name="anonymous" />{t("badge.anonymous")}</label>
+          <button disabled={busy} className="rounded-full bg-[#DC143C] px-5 py-3 text-sm font-bold text-white">{t("report.post")}</button>
+        </form>
+        <div className="mt-5 space-y-4">{comments.length ? comments.map((c,i)=><div key={c.id||i} className="flex gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F3EDF4] text-xs font-bold text-[#6E4B73]">{c.is_anonymous?"A":"M"}</span><div className="flex-1 rounded-2xl rounded-tl-md bg-[#FFF9F3] px-4 py-3"><b className="text-sm">{c.is_anonymous?t("badge.anonymous"):t("report.member")}</b><p className="mt-1 text-sm leading-6 text-[#5F646B]">{c.body}</p></div></div>) : <p className="py-6 text-center text-sm text-[#68737F]">{t("report.emptyComments")}</p>}</div>
       </div>
     </div>
   );

@@ -74,6 +74,13 @@ create table if not exists public.flags (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.report_reactions (
+  report_id uuid not null references public.reports(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (report_id, user_id)
+);
+
 create index if not exists reports_scam_type_idx on public.reports(scam_type);
 create index if not exists reports_created_at_idx on public.reports(created_at desc);
 create index if not exists reports_identifiers_gin_idx on public.reports using gin (scammer_identifiers);
@@ -86,6 +93,7 @@ alter table public.answers enable row level security;
 alter table public.comments enable row level security;
 alter table public.group_members enable row level security;
 alter table public.flags enable row level security;
+alter table public.report_reactions enable row level security;
 
 create or replace function public.is_staff()
 returns boolean language sql stable security definer set search_path = public as $$
@@ -120,6 +128,10 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 do $$ begin
   create policy "public read comments" on public.comments for select using (true);
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create policy "users read their report reactions" on public.report_reactions for select to authenticated
+  using (user_id = auth.uid());
 exception when duplicate_object then null; end $$;
 
 do $$ begin
@@ -216,6 +228,45 @@ begin
   insert into public.comments(report_id, author_id, body)
   values (p_report_id, v_uid, coalesce(p_details,'I experienced the same scam'));
   update public.reports set me_too_count = me_too_count + 1 where id = p_report_id;
+end;
+$$;
+
+create or replace function public.toggle_report_reaction(p_report_id uuid)
+returns table(reacted boolean, reaction_count integer)
+language plpgsql security definer set search_path = public as $$
+declare v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'Login required'; end if;
+
+  if exists (
+    select 1 from public.report_reactions
+    where report_id = p_report_id and user_id = v_uid
+  ) then
+    delete from public.report_reactions
+    where report_id = p_report_id and user_id = v_uid;
+    update public.reports
+      set me_too_count = greatest(coalesce(me_too_count, 0) - 1, 0)
+      where id = p_report_id;
+  else
+    insert into public.report_reactions(report_id, user_id)
+    values (p_report_id, v_uid)
+    on conflict do nothing;
+    update public.reports
+      set me_too_count = coalesce(me_too_count, 0) + 1
+      where id = p_report_id
+        and exists (
+          select 1 from public.report_reactions
+          where report_id = p_report_id and user_id = v_uid
+        );
+  end if;
+
+  return query
+  select
+    exists (
+      select 1 from public.report_reactions
+      where report_id = p_report_id and user_id = v_uid
+    ),
+    (select coalesce(me_too_count, 0) from public.reports where id = p_report_id)::integer;
 end;
 $$;
 
