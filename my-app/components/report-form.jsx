@@ -10,10 +10,13 @@ const types=["phishing","spear-phishing","fake job","online shopping","loan app"
 export default function ReportForm() {
   const router=useRouter(); const {t}=useT();
   const [busy,setBusy]=useState(false); const [error,setError]=useState("");
-  async function submit(e){ e.preventDefault(); setBusy(true); setError("");
+  async function submit(e){
+    e.preventDefault();
+    const form = e.currentTarget;
+    setBusy(true); setError("");
     const supabase=createClient(); const {data:{user}}=await supabase.auth.getUser();
     if(!user){ setError(t("ask.loginRequired")); setBusy(false); return; }
-    const fd=new FormData(e.currentTarget); let screenshot_url=null;
+    const fd=new FormData(form); let screenshot_url=null;
     const file=fd.get("screenshot");
     if(file?.size){ const path=`${user.id}/${Date.now()}-${file.name}`; const {error:up}=await supabase.storage.from("screenshots").upload(path,file,{upsert:false}); if(up){setError(up.message);setBusy(false);return;} const {data}=supabase.storage.from("screenshots").getPublicUrl(path); screenshot_url=data.publicUrl; }
     const anonymous=fd.get("anonymous")==="on";

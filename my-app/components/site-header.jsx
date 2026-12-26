@@ -8,11 +8,22 @@ import { useT } from "@/lib/i18n/LanguageProvider";
 export default function SiteHeader() {
   const { lang, setLang, t } = useT();
   const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const supabase = useMemo(() => createClient(), []);
 
   useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => setUser(data.user));
+    supabase.auth.getUser().then(async ({ data }) => {
+      setUser(data.user);
+      if (data.user) {
+        const { data: found } = await supabase
+          .from("profiles")
+          .select("username,display_name,avatar_url,setup_completed,role")
+          .eq("id", data.user.id)
+          .maybeSingle();
+        setProfile(found);
+      }
+    });
   }, [supabase]);
 
   return (
@@ -30,6 +41,9 @@ export default function SiteHeader() {
           <Link className="min-h-11 content-center" href="/ask">{t("nav.ask")}</Link>
           <Link className="min-h-11 content-center" href="/check">{t("nav.check")}</Link>
           <Link className="min-h-11 content-center" href="/about">{t("nav.about")}</Link>
+          {profile && ["volunteer", "admin"].includes(profile.role) && (
+            <Link className="min-h-11 content-center text-[#DC143C]" href="/moderation">{profile.role === "admin" ? t("admin.title") : t("admin.volunteerModeration")}</Link>
+          )}
         </nav>
         <div className="flex items-center gap-2">
           <button type="button" onClick={() => setLang(lang === "ne" ? "en" : "ne")} className="grid min-h-11 min-w-[64px] place-items-center rounded-full border border-[#D8CABC] bg-white px-3 text-xs font-bold" aria-label={lang === "ne" ? t("header.switchEn") : t("header.switchNe")}>
@@ -37,9 +51,14 @@ export default function SiteHeader() {
           </button>
           <div className="hidden md:block">
           {user ? (
-            <button type="button" onClick={() => supabase.auth.signOut().then(() => setUser(null))} className="min-h-11 rounded-full bg-[#003893] px-4 text-xs font-bold text-white">
-              {t("auth.logout")}
-            </button>
+            <div className="flex items-center gap-2">
+              <Link href={profile?.setup_completed && profile.username ? `/profile/${profile.username}` : "/profile/setup"} className="grid h-11 w-11 place-items-center overflow-hidden rounded-full border border-[#D8CABC] bg-white" aria-label={t("profile.view")}>
+                {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" /> : <span className="text-sm font-bold text-[#003893]">{(profile?.display_name || "U").slice(0, 1).toUpperCase()}</span>}
+              </Link>
+              <button type="button" onClick={() => supabase.auth.signOut().then(() => { setUser(null); setProfile(null); })} className="min-h-11 rounded-full bg-[#003893] px-4 text-xs font-bold text-white">
+                {t("auth.logout")}
+              </button>
+            </div>
           ) : (
             <Link href="/login" className="inline-flex min-h-11 items-center rounded-full bg-[#003893] px-4 text-xs font-bold text-white">{t("auth.login")}</Link>
           )}
@@ -55,7 +74,11 @@ export default function SiteHeader() {
             {[["feed","/feed"],["ask","/ask"],["check","/check"],["about","/about"]].map(([key,href]) => (
               <Link key={key} href={href} onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center rounded-xl px-3 font-bold hover:bg-white">{t(`nav.${key}`)}</Link>
             ))}
-            <Link href={user ? "#" : "/login"} onClick={event => user && (event.preventDefault(), supabase.auth.signOut().then(() => setUser(null)))} className="mt-2 flex min-h-11 items-center rounded-full bg-[#003893] px-4 font-bold text-white">
+            {profile && ["volunteer", "admin"].includes(profile.role) && (
+              <Link href="/moderation" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center rounded-xl px-3 font-bold text-[#DC143C] hover:bg-white">{profile.role === "admin" ? t("admin.title") : t("admin.volunteerModeration")}</Link>
+            )}
+            {user && <Link href={profile?.setup_completed && profile.username ? `/profile/${profile.username}` : "/profile/setup"} onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center rounded-xl px-3 font-bold hover:bg-white">{profile?.setup_completed ? t("profile.view") : t("profile.setup")}</Link>}
+            <Link href={user ? "#" : "/login"} onClick={event => user && (event.preventDefault(), supabase.auth.signOut().then(() => { setUser(null); setProfile(null); }))} className="mt-2 flex min-h-11 items-center rounded-full bg-[#003893] px-4 font-bold text-white">
               {user ? t("auth.logout") : t("auth.login")}
             </Link>
           </div>
