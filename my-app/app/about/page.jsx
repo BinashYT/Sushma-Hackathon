@@ -1,0 +1,7 @@
+import { createClient } from "@/utils/supabase/server";
+
+export default async function AboutPage(){
+ const supabase=await createClient();
+ const [r,q,v]=await Promise.all([supabase.from("reports").select("*",{count:"exact",head:true}),supabase.from("questions").select("*",{count:"exact",head:true}),supabase.from("profiles").select("*",{count:"exact",head:true}).in("role",["volunteer","admin"])]);
+ return <div className="mx-auto max-w-4xl px-4 py-12"><p className="font-bold text-[#DC143C]">हाम्रो मिशन / Our mission</p><h1 className="mt-2 text-4xl font-bold text-[#003893]">एक जनाको चेतावनी, सबैको सुरक्षा</h1><p className="mt-5 max-w-2xl text-lg leading-8 text-[#5F646B]">Cyber Chautari is a people-powered warning space for Nepal. A close call shared privately can become a public warning that protects a family, student, or neighbour.</p><div className="mt-8 grid gap-4 md:grid-cols-3">{[[r.count||0,"Warnings shared"],[q.count||0,"Questions answered"],[v.count||0,"Active volunteers"]].map(([n,l])=><div key={l} className="rounded-2xl border border-[#E8DED5] bg-white p-6 text-center"><b className="block text-3xl text-[#003893]">{n}</b><span className="text-sm">{l}</span></div>)}</div><div className="mt-8 rounded-2xl border-2 border-[#DC143C] bg-[#FFF1F3] p-6"><h2 className="text-xl font-bold">Sponsor firewall</h2><p className="mt-2 leading-7">Our sponsors cannot edit or remove warnings about themselves. Sponsor accounts are never given moderation permissions by this app.</p></div></div>
+}

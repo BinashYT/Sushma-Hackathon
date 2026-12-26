@@ -1,0 +1,1 @@
+export default function NotFound(){return <div className="mx-auto max-w-md px-4 py-16 text-center"><h1 className="text-2xl font-bold">पेज भेटिएन / Page not found</h1><a href="/" className="mt-5 inline-block rounded-full bg-[#003893] px-5 py-3 text-sm font-bold text-white">Go home</a></div>}

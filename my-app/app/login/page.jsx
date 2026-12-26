@@ -1,0 +1,2 @@
+import Link from "next/link";import AuthForm from "@/components/auth-form";
+export default function LoginPage(){return <div className="mx-auto max-w-md px-4 py-14"><h1 className="mb-6 text-center text-3xl font-bold">लगइन / Log in</h1><AuthForm mode="login"/><p className="mt-4 text-center text-sm">No account? <Link className="font-bold text-[#003893] underline" href="/signup">Sign up</Link></p></div>}
