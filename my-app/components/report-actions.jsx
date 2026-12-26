@@ -34,11 +34,11 @@ export default function ReportActions({report,comments:initialComments=[]}) {
       {error&&<div className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</div>}
       <div className="rounded-[20px] border border-[#E8DED5] bg-white p-4 shadow-[0_8px_24px_rgba(72,58,45,.05)]">
         <div className="flex flex-wrap items-center gap-3">
-          <button onClick={toggleReaction} disabled={busy} aria-pressed={reacted} className={`flex items-center gap-2 rounded-full px-5 py-3 font-bold transition ${reacted?"bg-[#DC143C] text-white shadow-[0_8px_18px_rgba(220,20,60,.16)]":"bg-[#FFF1F3] text-[#DC143C] hover:bg-[#FDE6EA]"}`}>
+          <button data-icon="♥" onClick={toggleReaction} disabled={busy} aria-pressed={reacted} className={`flex items-center gap-2 px-5 py-3 font-bold transition ${reacted?"button-sunrise":"bg-[#FFF1F3] text-[#DC143C] hover:bg-[#FDE6EA]"}`}>
             <span className="text-lg" aria-hidden="true">{reacted?"♥":"♡"}</span>{t("report.meToo")} <b>{reactionCount}</b>
           </button>
-          <button onClick={join} disabled={busy} className="rounded-full bg-[#003893] px-5 py-3 font-bold text-white">{t("report.join")}</button>
-          <button onClick={flag} className="ml-auto rounded-full border border-[#DDD3C8] px-4 py-3 text-sm font-bold text-[#68737F]">{t("report.flag")}</button>
+          <button data-icon="＋" onClick={join} disabled={busy} className="button-ocean px-5 py-3 font-bold">{t("report.join")}</button>
+          <button data-icon="⚑" onClick={flag} className="ml-auto border border-[#DDD3C8] px-4 py-3 text-sm font-bold text-[#68737F]">{t("report.flag")}</button>
         </div>
       </div>
       {members.length>0&&<div className="rounded-xl border border-[#E8DED5] bg-white p-4"><b>{t("report.affected")}</b><div className="mt-3 flex flex-wrap gap-2">{members.map((m,i)=><span key={i} className="rounded-full bg-[#EEF3FF] px-3 py-1 text-sm">{m.profiles?.display_name||t("report.member")}</span>)}</div></div>}
@@ -47,7 +47,7 @@ export default function ReportActions({report,comments:initialComments=[]}) {
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#EEF3FF] text-sm font-bold text-[#003893]">{user?"Y":"A"}</span>
           <input name="body" required placeholder={t("report.commentPlaceholder")} className="min-w-0 flex-1 rounded-full border border-[#DDD3C8] bg-[#FFFDFB] px-4 py-3 outline-none focus:border-[#003893]"/>
           <label className="hidden items-center gap-2 text-xs text-[#68737F] sm:flex"><input type="checkbox" name="anonymous" />{t("badge.anonymous")}</label>
-          <button disabled={busy} className="rounded-full bg-[#DC143C] px-5 py-3 text-sm font-bold text-white">{t("report.post")}</button>
+          <button data-icon="↗" disabled={busy} className="button-sunrise px-5 py-3 text-sm font-bold">{t("report.post")}</button>
         </form>
         <div className="mt-5 space-y-4">{comments.length ? comments.map((c,i)=><div key={c.id||i} className="flex gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F3EDF4] text-xs font-bold text-[#6E4B73]">{c.is_anonymous?"A":"M"}</span><div className="flex-1 rounded-2xl rounded-tl-md bg-[#FFF9F3] px-4 py-3"><b className="text-sm">{c.is_anonymous?t("badge.anonymous"):t("report.member")}</b><p className="mt-1 text-sm leading-6 text-[#5F646B]">{c.body}</p></div></div>) : <p className="py-6 text-center text-sm text-[#68737F]">{t("report.emptyComments")}</p>}</div>
       </div>

@@ -6,7 +6,7 @@ export default function EmptyState({ title, actionLabel, actionHref, icon = "!" 
       <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#FFF1F3] text-xl font-bold text-[#DC143C]" aria-hidden="true">{icon}</span>
       <p className="mt-4 font-bold text-[#5F646B]">{title}</p>
       {actionHref && (
-        <Link href={actionHref} className="mt-5 inline-flex min-h-11 items-center rounded-full bg-[#DC143C] px-5 py-2 text-sm font-bold text-white">
+        <Link href={actionHref} data-icon="＋" className="action-link button-sunrise mt-5 inline-flex min-h-11 items-center px-5 py-2 text-sm font-bold">
           {actionLabel}
         </Link>
       )}

@@ -151,7 +151,7 @@ export default function ProfileSetupPage() {
           {t("profile.bio")}
           <textarea value={bio} onChange={event => setBio(event.target.value)} maxLength={240} rows={4} className="rounded-xl border border-[#DDD3C8] bg-[#FFFDFB] px-4 py-3 font-normal outline-none focus:border-[#003893]" />
         </label>
-        <button disabled={busy} className="min-h-12 rounded-full bg-[#DC143C] px-6 font-bold text-white disabled:cursor-not-allowed disabled:opacity-60">
+        <button data-icon="◆" disabled={busy} className="button-sunrise min-h-12 px-6 font-bold disabled:cursor-not-allowed disabled:opacity-60">
           {busy ? t("profile.saving") : t("profile.save")}
         </button>
       </form>

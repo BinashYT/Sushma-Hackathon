@@ -1,6 +1,9 @@
 import { createClient } from "@/utils/supabase/server";
 import FeedClient from "@/components/feed-client";
 import { Suspense } from "react";
+import { connection } from "next/server";
+
+export const instant = false;
 
 function FeedFallback() {
   return (
@@ -16,6 +19,7 @@ function FeedFallback() {
 }
 
 async function FeedContent({ searchParams }) {
+  await connection();
   const params = await searchParams;
   const supabase = await createClient();
   let query = supabase.from("reports").select("*,comments(count)").in("status", ["open","verified"]).order("created_at", { ascending:false });

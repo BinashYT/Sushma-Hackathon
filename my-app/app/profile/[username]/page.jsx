@@ -77,8 +77,8 @@ export default function PublicProfilePage({ params }) {
       </section>
 
       <div className="mt-8 border-b border-[#E8DED5]" role="tablist">
-        <button type="button" role="tab" aria-selected={activeTab === "posts"} onClick={() => setActiveTab("posts")} className={`min-h-12 px-5 text-sm font-bold ${activeTab === "posts" ? "border-b-2 border-[#DC143C] text-[#DC143C]" : "text-[#68737F]"}`}>{t("profile.posts")} ({reports.length})</button>
-        <button type="button" role="tab" aria-selected={activeTab === "questions"} onClick={() => setActiveTab("questions")} className={`min-h-12 px-5 text-sm font-bold ${activeTab === "questions" ? "border-b-2 border-[#DC143C] text-[#DC143C]" : "text-[#68737F]"}`}>{t("profile.questions")} ({questions.length})</button>
+        <button type="button" data-icon="⚑" role="tab" aria-selected={activeTab === "posts"} onClick={() => setActiveTab("posts")} className={`min-h-12 px-5 text-sm font-bold ${activeTab === "posts" ? "border-b-2 border-[#DC143C] text-[#DC143C]" : "text-[#68737F]"}`}>{t("profile.posts")} ({reports.length})</button>
+        <button type="button" data-icon="?" role="tab" aria-selected={activeTab === "questions"} onClick={() => setActiveTab("questions")} className={`min-h-12 px-5 text-sm font-bold ${activeTab === "questions" ? "border-b-2 border-[#DC143C] text-[#DC143C]" : "text-[#68737F]"}`}>{t("profile.questions")} ({questions.length})</button>
       </div>
 
       <div className="mt-6">

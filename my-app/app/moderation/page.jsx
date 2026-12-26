@@ -250,7 +250,7 @@ export default function ModerationPage() {
 
         <nav className="mt-7 flex gap-2 overflow-x-auto border-b border-[#E0E6F0] pb-px" aria-label={t("admin.title")}>
           {tabs.map(([key, label]) => (
-            <button key={key} type="button" onClick={() => { setActiveTab(key); setSearch(""); }} className={`min-h-12 shrink-0 border-b-2 px-4 text-sm font-bold ${activeTab === key ? "border-[#DC143C] text-[#DC143C]" : "border-transparent text-[#68737F]"}`}>
+            <button key={key} type="button" data-icon={key === "overview" ? "◫" : key === "reports" ? "⚑" : key === "flags" ? "!" : key === "users" ? "♟" : "?"} onClick={() => { setActiveTab(key); setSearch(""); }} className={`min-h-12 shrink-0 border-b-2 px-4 text-sm font-bold ${activeTab === key ? "border-[#DC143C] text-[#DC143C]" : "border-transparent text-[#68737F]"}`}>
               {label}
             </button>
           ))}
@@ -363,10 +363,10 @@ export default function ModerationPage() {
                           <p className="mt-1 line-clamp-2 text-sm leading-6 text-[#68737F]">{report.description}</p>
                         </div>
                         <div className="flex flex-wrap gap-2">
-                          {report.status !== "verified" && <button type="button" onClick={() => updateReport(report.id, "verified")} className="min-h-11 rounded-full bg-[#E9F7EE] px-4 text-sm font-bold text-[#287A43]">{t("admin.verify")}</button>}
-                          {report.status === "hidden" ? <button type="button" onClick={() => updateReport(report.id, "open")} className="min-h-11 rounded-full bg-[#EEF3FF] px-4 text-sm font-bold text-[#003893]">{t("admin.restore")}</button> : <button type="button" onClick={() => updateReport(report.id, "hidden")} className="min-h-11 rounded-full bg-[#FFF6DE] px-4 text-sm font-bold text-[#80621D]">{t("admin.hide")}</button>}
-                          <button type="button" onClick={() => hideIdentifiers(report.id)} className="min-h-11 rounded-full border border-[#DDE3EE] px-4 text-sm font-bold text-[#003893]">{t("admin.hideIdentifiers")}</button>
-                          {role === "admin" && <button type="button" onClick={() => updateReport(report.id, "removed")} className="min-h-11 rounded-full bg-[#FDE8EC] px-4 text-sm font-bold text-[#A81832]">{t("admin.remove")}</button>}
+                          {report.status !== "verified" && <button type="button" data-icon="✓" onClick={() => updateReport(report.id, "verified")} className="button-mint min-h-11 px-4 text-sm font-bold">{t("admin.verify")}</button>}
+                          {report.status === "hidden" ? <button type="button" data-icon="↺" onClick={() => updateReport(report.id, "open")} className="button-ocean min-h-11 px-4 text-sm font-bold">{t("admin.restore")}</button> : <button type="button" data-icon="◉" onClick={() => updateReport(report.id, "hidden")} className="button-gold min-h-11 px-4 text-sm font-bold">{t("admin.hide")}</button>}
+                          <button type="button" data-icon="◎" onClick={() => hideIdentifiers(report.id)} className="button-ocean min-h-11 px-4 text-sm font-bold">{t("admin.hideIdentifiers")}</button>
+                          {role === "admin" && <button type="button" data-icon="−" onClick={() => updateReport(report.id, "removed")} className="min-h-11 px-4 text-sm font-bold text-[#A81832] bg-[#FDE8EC]">{t("admin.remove")}</button>}
                         </div>
                       </div>
                     </article>

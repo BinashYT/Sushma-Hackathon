@@ -24,7 +24,7 @@ export default function FeedClient({ initialReports, error }) {
           <h1 className="text-4xl font-bold tracking-tight text-[#003893]">{t("feed.title")}</h1>
           <p className="mt-2 max-w-xl text-sm leading-6 text-[#68737F]">{t("feed.description")}</p>
         </div>
-        <button onClick={() => router.push("/report/new")} className="min-h-12 rounded-full bg-[#DC143C] px-5 font-bold text-white shadow-[0_10px_24px_rgba(220,20,60,.18)]">+ {t("feed.share")}</button>
+        <button data-icon="＋" onClick={() => router.push("/report/new")} className="button-sunrise min-h-12 px-5 font-bold"> {t("feed.share")}</button>
       </div>
       <div className="mb-7 grid gap-3 rounded-[20px] border border-[#E8DED5] bg-white/90 p-4 shadow-[0_8px_24px_rgba(72,58,45,.05)] backdrop-blur md:grid-cols-[1fr_220px]">
         <input defaultValue={searchParams.get("q") || ""} onBlur={e => update("q",e.target.value)} placeholder={t("feed.search")} className="focus-ring min-h-12 rounded-xl border border-[#DDD3C8] bg-[#FFFDFB] px-4 outline-none"/>

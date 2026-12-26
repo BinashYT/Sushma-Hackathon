@@ -43,7 +43,7 @@ export default function ReportForm() {
       </div>
       <label className="grid gap-2 text-sm font-bold">{t("report.screenshot")}<input type="file" accept="image/*" name="screenshot" className="min-h-12 text-sm"/></label>
       <label className="flex items-center gap-3 rounded-xl bg-[#F3EDF4] p-4 text-sm"><input type="checkbox" name="anonymous" className="h-4 w-4"/><span><b>{t("report.postAnonymous")}</b><small className="block text-[#756A73]">{t("report.anonymousDesc")}</small></span></label>
-      <button disabled={busy} className="min-h-12 rounded-full bg-[#DC143C] px-6 font-bold text-white disabled:opacity-60">{busy?t("report.posting"):t("report.publish")}</button>
+      <button data-icon="⚑" disabled={busy} className="button-sunrise min-h-12 px-6 font-bold disabled:opacity-60">{busy?t("report.posting"):t("report.publish")}</button>
     </form>
   );
 }

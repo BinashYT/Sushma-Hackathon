@@ -1,7 +1,11 @@
 import { createClient } from "@/utils/supabase/server";
 import LandingPage from "@/components/landing-page";
+import { connection } from "next/server";
+
+export const instant = false;
 
 export default async function Home() {
+  await connection();
   const supabase = await createClient();
   const { data: reports } = await supabase
     .from("reports")

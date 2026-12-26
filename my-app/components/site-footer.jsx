@@ -6,17 +6,76 @@ import { useT } from "@/lib/i18n/LanguageProvider";
 export default function SiteFooter() {
   const { t } = useT();
   return (
-    <footer className="mt-16 border-t border-[#E8DED5] bg-white">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 md:grid-cols-[1.4fr_1fr_1fr]">
-        <div><b className="text-[#003893]">{t("brand.name")}</b><p className="mt-2 max-w-sm text-sm leading-6 text-[#6D625C]">{t("footer.description")}</p></div>
-        <div className="text-sm"><b>{t("footer.support")}</b><p className="mt-2"><a className="inline-flex min-h-11 items-center underline" href="tel:1145">1145</a></p><a className="block min-h-11 underline" href="https://cyberbureau.gov.np" target="_blank" rel="noreferrer">Cyber Bureau Nepal</a></div>
-        <nav className="grid grid-cols-2 content-start gap-2 text-sm md:grid-cols-1" aria-label={t("nav.about")}>
-          <Link className="min-h-11 underline" href="/feed">{t("nav.feed")}</Link>
-          <Link className="min-h-11 underline" href="/ask">{t("nav.ask")}</Link>
-          <Link className="min-h-11 underline" href="/check">{t("nav.check")}</Link>
-          <Link className="min-h-11 underline" href="/about">{t("nav.about")}</Link>
-        </nav>
-        <p className="border-t border-[#E8DED5] pt-5 text-xs leading-5 text-[#7A6A63] md:col-span-3">{t("footer.sponsor")}</p>
+    <footer className="mt-16 overflow-hidden border-t border-[#E8DED5] bg-[#17253A] text-white">
+      <div className="relative border-b border-white/10">
+        <div className="absolute -left-28 -top-24 h-72 w-72 rounded-full bg-[#003893]/40 blur-3xl" aria-hidden="true" />
+        <div className="absolute -bottom-28 right-[-6rem] h-72 w-72 rounded-full bg-[#DC143C]/20 blur-3xl" aria-hidden="true" />
+        <div className="relative mx-auto max-w-6xl px-4 py-12 md:py-16">
+          <div className="grid items-end gap-8 md:grid-cols-[1fr_auto]">
+            <div>
+              <p className="mb-3 text-sm font-bold uppercase tracking-[0.16em] text-[#F5A6B7]">{t("footer.reportToday")}</p>
+              <h2 className="max-w-3xl text-3xl font-bold leading-tight md:text-5xl">{t("footer.headline")}</h2>
+              <p className="mt-4 max-w-xl text-sm leading-7 text-[#CBD4E2] md:text-base">{t("footer.subheadline")}</p>
+            </div>
+            <Link href="/report/new" data-icon="⚑" className="action-link button-sunrise group inline-flex min-h-14 items-center justify-center gap-1 px-7 font-bold">
+              {t("footer.reportAction")} <span className="transition-transform group-hover:translate-x-1" aria-hidden="true">→</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-6xl px-4 py-10 md:py-12">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_.7fr_.8fr_1fr]">
+          <div>
+            <Link href="/" className="flex min-h-11 items-center gap-3" aria-label={t("brand.name")}>
+              <span className="grid h-12 w-12 place-items-center rounded-[14px] border border-white/10 bg-[#003893] text-lg font-bold shadow-[0_12px_30px_rgba(0,0,0,.18)]">चौ</span>
+              <span><strong className="block text-lg">{t("brand.name")}</strong><small className="mt-1 block text-xs text-[#CBD4E2]">{t("brand.tagline")}</small></span>
+            </Link>
+            <p className="mt-5 max-w-sm text-sm leading-7 text-[#CBD4E2]">{t("footer.description")}</p>
+          </div>
+
+          <nav aria-label={t("footer.explore")} className="grid content-start gap-2">
+            <b className="mb-2 text-sm text-[#F5A6B7]">{t("footer.explore")}</b>
+            <Link className="flex min-h-11 items-center text-sm font-semibold text-[#EEF2F8] transition hover:translate-x-1 hover:text-white" href="/feed">{t("nav.feed")}</Link>
+            <Link className="flex min-h-11 items-center text-sm font-semibold text-[#EEF2F8] transition hover:translate-x-1 hover:text-white" href="/ask">{t("nav.ask")}</Link>
+            <Link className="flex min-h-11 items-center text-sm font-semibold text-[#EEF2F8] transition hover:translate-x-1 hover:text-white" href="/check">{t("nav.check")}</Link>
+            <Link className="flex min-h-11 items-center text-sm font-semibold text-[#EEF2F8] transition hover:translate-x-1 hover:text-white" href="/about">{t("nav.about")}</Link>
+          </nav>
+
+          <nav aria-label={t("footer.safety")} className="grid content-start gap-2">
+            <b className="mb-2 text-sm text-[#F5A6B7]">{t("footer.safety")}</b>
+            <Link className="flex min-h-11 items-center text-sm font-semibold text-[#EEF2F8] transition hover:translate-x-1 hover:text-white" href="/report/new">{t("hero.report")}</Link>
+            <Link className="flex min-h-11 items-center text-sm font-semibold text-[#EEF2F8] transition hover:translate-x-1 hover:text-white" href="/ask">{t("hero.check")}</Link>
+            <Link className="flex min-h-11 items-center text-sm font-semibold text-[#EEF2F8] transition hover:translate-x-1 hover:text-white" href="/moderation">{t("nav.moderation")}</Link>
+          </nav>
+
+          <div>
+            <b className="mb-3 block text-sm text-[#F5A6B7]">{t("footer.needHelp")}</b>
+            <a href="tel:1145" className="group flex min-h-16 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 transition hover:border-white/20 hover:bg-white/[0.07]">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#DC143C] text-lg" aria-hidden="true">☎</span>
+              <span><small className="block text-xs text-[#CBD4E2]">{t("footer.helplineText")}</small><strong className="mt-1 block text-lg">1145</strong></span>
+            </a>
+            <a href="https://cyberbureau.gov.np" target="_blank" rel="noreferrer" className="mt-3 flex min-h-11 items-center text-sm font-semibold text-[#EEF2F8] underline decoration-[#F5A6B7]/40 underline-offset-4 hover:text-white">
+              {t("footer.cyberHelp")} <span className="ml-2" aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </div>
+
+        <div className="mt-10 grid gap-4 border-t border-white/10 pt-6 text-xs leading-5 text-[#CBD4E2] md:grid-cols-[1fr_auto] md:items-center">
+          <p>© 2026 {t("footer.copyright")}. {t("footer.sponsor")}</p>
+          <div className="flex flex-wrap gap-5">
+            <Link className="min-h-11 content-center hover:text-white" href="/about">{t("nav.about")}</Link>
+            <button
+              type="button"
+              data-icon=""
+              onClick={() => window.dispatchEvent(new Event("open-cookie-settings"))}
+              className="before:hidden min-h-11 border-0 bg-transparent p-0 text-xs text-[#CBD4E2] shadow-none hover:text-white"
+            >
+              {t("cookies.settings")}
+            </button>
+            <a className="min-h-11 content-center hover:text-white" href="https://cyberbureau.gov.np" target="_blank" rel="noreferrer">Cyber Bureau Nepal</a>
+          </div>
+        </div>
       </div>
     </footer>
   );
