@@ -5,6 +5,7 @@ import { useT } from "@/lib/i18n/LanguageProvider";
 import Badge from "./ui/Badge";
 import ReportAdminControls from "./report-admin-controls";
 import { useState } from "react";
+import ShareProfileReport from "./share-profile-report";
 
 export default function ReportDetailView({ report, comments }) {
   const { t } = useT();
@@ -27,12 +28,19 @@ export default function ReportDetailView({ report, comments }) {
             <div className="mt-5 rounded-xl bg-[#FFF1F3] p-4 text-sm"><b>{t("report.identifiers")}</b><pre className="mt-2 whitespace-pre-wrap">{JSON.stringify(currentReport.scammer_identifiers, null, 2)}</pre></div>
           )}
           <p className="mt-5 text-sm font-bold text-[#DC143C]">{t("report.count")}: {currentReport.me_too_count || 0}</p>
+          <div className="mt-5 flex justify-end">
+            <ShareProfileReport
+              title={currentReport.title}
+              text={currentReport.description}
+              label="report"
+            />
+          </div>
           <ReportAdminControls report={currentReport} onStatusChange={setCurrentReport} />
         </div>
       </article>
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-[#DCE4F2] bg-[#EEF3FF] p-5">
         <div><b className="text-[#003893]">{t("report.actionTitle")}</b><p className="mt-1 text-sm text-[#68737F]">{t("report.actionDesc")}</p></div>
-        <div className="flex gap-3"><a href="https://cyberbureau.gov.np" target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center rounded-full bg-[#003893] px-4 text-sm font-bold text-white">{t("report.official")}</a><a className="inline-flex min-h-12 items-center rounded-full border border-[#BAC7DD] px-4 text-sm font-bold text-[#003893]" href="tel:1145">{t("report.helpline")}</a></div>
+        <div className="flex gap-3"><a href="https://cyberbureau.gov.np" target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center rounded-full bg-[#003893] px-4 text-sm font-bold text-white">{t("report.official")}</a><a className="inline-flex min-h-12 items-center rounded-full border border-[#BAC7DD] px-4 text-sm font-bold text-[#003893]" href="tel:015319044">{t("report.helpline")}</a></div>
       </div>
       <ReportActions report={report} comments={comments || []} />
     </div>

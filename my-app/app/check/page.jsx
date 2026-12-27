@@ -16,6 +16,7 @@ export default function CheckPage() {
   const [email, setEmail] = useState("");
   const [securityResult, setSecurityResult] = useState(null);
   const [securityError, setSecurityError] = useState("");
+  const [linkUrl, setLinkUrl] = useState("");
 
   async function checkIdentity(event) {
     event.preventDefault();
@@ -36,7 +37,13 @@ export default function CheckPage() {
       const response = await fetch("/api/security-check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(tab === "password" ? { type: "password", password } : { type: "email", email }),
+        body: JSON.stringify(
+          tab === "password"
+            ? { type: "password", password }
+            : tab === "email"
+              ? { type: "email", email }
+              : { type: "link", url: linkUrl }
+        ),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || t("security.error"));
@@ -51,6 +58,7 @@ export default function CheckPage() {
 
   const tabs = [
     { id: "identity", label: t("check.identityTab") },
+    { id: "link", label: t("security.linkTab") },
     { id: "password", label: t("security.passwordTab") },
     { id: "email", label: t("security.emailTab") },
   ];
@@ -105,6 +113,100 @@ export default function CheckPage() {
             </div>
           )}
         </>
+      )}
+
+      {tab === "link" && (
+        <form onSubmit={checkSecurity} className="mt-5 rounded-2xl border border-[#E8DED5] bg-white p-5">
+          <label className="block text-sm font-bold text-[#3D3430]">{t("security.linkLabel")}</label>
+          <div className="mt-2 flex gap-2">
+            <input
+              type="text"
+              value={linkUrl}
+              onChange={(event) => setLinkUrl(event.target.value)}
+              required
+              placeholder={t("security.linkPlaceholder")}
+              className="min-h-12 min-w-0 flex-1 rounded-[10px] border border-[#DDD3C8] bg-white px-5"
+            />
+            <button data-icon="⌕" disabled={busy} className="button-ocean min-h-12 px-5 font-bold disabled:opacity-60">
+              {busy ? t("check.loading") : t("check.button")}
+            </button>
+          </div>
+          <p className="mt-3 text-xs leading-5 text-[#7A6A63]">{t("security.linkPrivacy")}</p>
+
+          {securityError && <div className="mt-4 rounded-xl border border-[#F1C8D0] bg-[#FFF1F3] p-4 text-sm font-bold text-[#A81832]">{securityError}</div>}
+
+          {securityResult?.type === "link" && (
+            <div className="mt-5 space-y-4">
+              <div className={`rounded-xl p-5 ${
+                securityResult.riskLevel === "high"
+                  ? "border border-[#F1C8D0] bg-[#FFF1F3] text-[#A81832]"
+                  : securityResult.riskLevel === "caution"
+                    ? "border border-[#EACD88] bg-[#FFF8DF] text-[#806312]"
+                    : "border border-[#CBE7D5] bg-[#E9F7EE] text-[#287A43]"
+              }`}>
+                <b className="block text-lg">
+                  {securityResult.riskLevel === "high"
+                    ? t("security.linkRiskHigh")
+                    : securityResult.riskLevel === "caution"
+                      ? t("security.linkRiskCaution")
+                      : t("security.linkRiskLow")}
+                </b>
+                <p className="mt-1 text-sm">{t("security.linkDisclaimer")}</p>
+                {securityResult.contentWarnings?.length > 0 && (
+                  <>
+                    <ul className="mt-3 list-disc pl-5 text-sm">
+                      {securityResult.contentWarnings.map((warning) => <li key={warning}>{warning}</li>)}
+                    </ul>
+                    <p className="mt-3 text-xs opacity-80">{t("security.linkContentWarningDisclaimer")}</p>
+                  </>
+                )}
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="rounded-xl border border-[#E8DED5] p-4">
+                  <p className="text-xs font-bold uppercase text-[#7A6A63]">{t("security.linkSite")}</p>
+                  <p className="mt-1 font-bold break-all">{securityResult.title || securityResult.hostname}</p>
+                  {securityResult.description && <p className="mt-2 text-sm text-[#6D625C]">{securityResult.description}</p>}
+                  <p className="mt-2 text-xs text-[#7A6A63]">{securityResult.https ? t("security.linkHttpsYes") : t("security.linkHttpsNo")}</p>
+                </div>
+                <div className="rounded-xl border border-[#E8DED5] p-4">
+                  <p className="text-xs font-bold uppercase text-[#7A6A63]">{t("security.linkDomain")}</p>
+                  <p className="mt-1 font-bold break-all">{securityResult.domain}</p>
+                  {securityResult.domainInfo?.registeredAt && (
+                    <p className="mt-2 text-sm text-[#6D625C]">{t("security.linkRegistered")}: {new Date(securityResult.domainInfo.registeredAt).toLocaleDateString()}</p>
+                  )}
+                  {securityResult.domainInfo?.domainAgeDays !== null && (
+                    <p className="mt-1 text-sm text-[#6D625C]">{t("security.linkAge")}: {securityResult.domainInfo.domainAgeDays} {t("security.linkDays")}</p>
+                  )}
+                  {securityResult.domainInfo?.registrar && (
+                    <p className="mt-1 text-sm text-[#6D625C]">{t("security.linkRegistrar")}: {securityResult.domainInfo.registrar}</p>
+                  )}
+                </div>
+                {securityResult.finalUrl !== securityResult.hostname && (
+                  <div className="rounded-xl border border-[#E8DED5] p-4 md:col-span-2">
+                    <p className="text-xs font-bold uppercase text-[#7A6A63]">{t("security.linkFinalUrl")}</p>
+                    <p className="mt-1 break-all text-sm"><a className="text-[#003893] underline" href={securityResult.finalUrl} target="_blank" rel="noopener noreferrer">{securityResult.finalUrl}</a></p>
+                    {securityResult.redirects.length > 0 && <p className="mt-2 text-xs text-[#7A6A63]">{securityResult.redirects.length} redirect(s)</p>}
+                  </div>
+                )}
+              </div>
+
+              <div className="rounded-xl bg-[#F6F1EA] p-4 text-xs leading-5 text-[#6D625C]">
+                <b>{t("security.linkSources")}</b>
+                <div className="mt-1">
+                  RDAP: {securityResult.sources.rdap ? t("security.linkAvailable") : t("security.linkUnavailable")}
+                  {" · "}Google Safe Browsing: {securityResult.sources.googleSafeBrowsing ? t("security.linkAvailable") : t("security.linkNotConfigured")}
+                  {" · "}VirusTotal: {securityResult.sources.virusTotal ? t("security.linkAvailable") : t("security.linkNotConfigured")}
+                  {" · "}URLhaus: {securityResult.urlHaus?.listed
+                    ? t("security.linkUrlHausListed")
+                    : securityResult.urlHaus
+                      ? t("security.linkUrlHausClear")
+                      : t("security.linkUnavailable")}
+                </div>
+              </div>
+            </div>
+          )}
+        </form>
       )}
 
       {(tab === "password" || tab === "email") && (

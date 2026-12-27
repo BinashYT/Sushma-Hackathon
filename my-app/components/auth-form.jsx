@@ -1,8 +1,10 @@
 
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import Script from "next/script";
+import { useRouter } from "next/navigation";
 
 import { createClient } from "@/utils/supabase/client";
 import { useT } from "@/lib/i18n/LanguageProvider";
@@ -14,6 +16,7 @@ import {
 export default function AuthForm({ mode = "login" }) {
     const signup = mode === "signup";
     const { t } = useT();
+    const router = useRouter();
 
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState("");
@@ -22,6 +25,69 @@ export default function AuthForm({ mode = "login" }) {
     const [password, setPassword] = useState("");
     const [email, setEmail] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
+    const [termsAccepted, setTermsAccepted] = useState(false);
+    const [captchaToken, setCaptchaToken] = useState("");
+    const captchaContainer = useRef(null);
+    const captchaWidget = useRef(null);
+    const captchaSiteKey = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
+
+    const renderCaptcha = useCallback(() => {
+        if (
+            !captchaSiteKey ||
+            !captchaContainer.current ||
+            !window.grecaptcha ||
+            captchaWidget.current !== null
+        ) {
+            return;
+        }
+
+        captchaWidget.current = window.grecaptcha.render(captchaContainer.current, {
+            sitekey: captchaSiteKey,
+            callback: setCaptchaToken,
+            "expired-callback": () => setCaptchaToken(""),
+            "error-callback": () => setCaptchaToken(""),
+        });
+    }, [captchaSiteKey]);
+
+    useEffect(() => {
+        if (window.grecaptcha) {
+            window.grecaptcha.ready(renderCaptcha);
+        }
+    }, [renderCaptcha]);
+
+    async function verifyCaptcha() {
+        if (!captchaSiteKey) {
+            setError(t("auth.captchaMissing"));
+            return false;
+        }
+        if (!captchaToken) {
+            setError(t("auth.captchaRequired"));
+            return false;
+        }
+
+        const response = await fetch("/api/verify-recaptcha", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: captchaToken }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+            setError(data.error || t("auth.captchaFailed"));
+            if (window.grecaptcha && captchaWidget.current !== null) {
+                window.grecaptcha.reset(captchaWidget.current);
+                setCaptchaToken("");
+            }
+            return false;
+        }
+        return true;
+    }
+
+    function resetCaptcha() {
+        if (window.grecaptcha && captchaWidget.current !== null) {
+            window.grecaptcha.reset(captchaWidget.current);
+        }
+        setCaptchaToken("");
+    }
 
     async function submit(e) {
         e.preventDefault();
@@ -29,6 +95,17 @@ export default function AuthForm({ mode = "login" }) {
         setBusy(true);
         setError("");
         setMessage("");
+
+        if (signup && !termsAccepted) {
+            setError(t("auth.termsRequired"));
+            setBusy(false);
+            return;
+        }
+
+        if (!(await verifyCaptcha())) {
+            setBusy(false);
+            return;
+        }
 
         const supabase = createClient();
         const fd = new FormData(e.currentTarget);
@@ -67,6 +144,9 @@ export default function AuthForm({ mode = "login" }) {
                 options: {
                     data: {
                         display_name: fd.get("display_name"),
+                        terms_accepted: true,
+                        terms_accepted_at: new Date().toISOString(),
+                        terms_version: "2026-12-27",
                     },
                     emailRedirectTo: `${window.location.origin}/profile/setup`,
                 },
@@ -83,14 +163,28 @@ export default function AuthForm({ mode = "login" }) {
         } else if (signup && !result.data.session) {
             setMessage(t("auth.checkEmail"));
         } else {
-            window.location.href = "/profile/setup";
+            router.push("/profile/setup");
         }
 
         setBusy(false);
+        resetCaptcha();
     }
 
     async function magic(e) {
         e.preventDefault();
+        setBusy(true);
+        setError("");
+        setMessage("");
+
+        if (signup && !termsAccepted) {
+            setError(t("auth.termsRequired"));
+            setBusy(false);
+            return;
+        }
+        if (!(await verifyCaptcha())) {
+            setBusy(false);
+            return;
+        }
 
         const supabase = createClient();
 
@@ -108,12 +202,23 @@ export default function AuthForm({ mode = "login" }) {
         } else {
             setMessage(t("auth.magicSent"));
         }
+        setBusy(false);
+        resetCaptcha();
     }
 
     async function googleSignIn() {
+        if (signup && !termsAccepted) {
+            setError(t("auth.termsRequired"));
+            return;
+        }
+
         setBusy(true);
         setError("");
         setMessage("");
+        if (!(await verifyCaptcha())) {
+            setBusy(false);
+            return;
+        }
 
         const supabase = createClient();
 
@@ -134,7 +239,13 @@ export default function AuthForm({ mode = "login" }) {
     }
 
     return (
-        <div className="rounded-[14px] border border-[#E8DED5] bg-white p-6">
+        <div className="w-full rounded-[14px] border border-[#E8DED5] bg-white p-6">
+            <Script
+                src="https://www.google.com/recaptcha/api.js"
+                strategy="afterInteractive"
+                onLoad={() => window.grecaptcha?.ready(renderCaptcha)}
+            />
+
             {/* Error message */}
             {error && (
                 <p className="mb-3 rounded-[10px] bg-red-50 p-3 text-sm text-red-700">
@@ -154,7 +265,7 @@ export default function AuthForm({ mode = "login" }) {
                 type="button"
                 data-icon="G"
                 onClick={googleSignIn}
-                disabled={busy}
+                disabled={busy || !captchaToken || (signup && !termsAccepted)}
                 className="button-ocean flex min-h-12 w-full items-center justify-center gap-1 px-5 font-bold disabled:opacity-60"
             >
                 {t("auth.continueGoogle")}
@@ -258,6 +369,39 @@ export default function AuthForm({ mode = "login" }) {
                     </>
                 )}
 
+                {signup && (
+                    <label className="flex items-start gap-3 rounded-[10px] border border-[#DDD3C8] p-3 text-sm">
+                        <input
+                            type="checkbox"
+                            name="terms_accepted"
+                            checked={termsAccepted}
+                            onChange={(event) => setTermsAccepted(event.target.checked)}
+                            className="mt-0.5 h-4 w-4 shrink-0 accent-[#003893]"
+                            required
+                        />
+                        <span>
+                            {t("auth.termsAgree")}{" "}
+                            <Link
+                                href="/terms"
+                                target="_blank"
+                                className="font-bold text-[#003893] underline"
+                            >
+                                {t("auth.termsLink")}
+                            </Link>
+                            .
+                        </span>
+                    </label>
+                )}
+
+                <div>
+                    <div ref={captchaContainer} />
+                    {!captchaSiteKey && (
+                        <p className="mt-2 text-xs text-[#A12727]">
+                            {t("auth.captchaMissing")}
+                        </p>
+                    )}
+                </div>
+
                 {/* Forgot password */}
                 {!signup && (
                     <div className="text-right">
@@ -275,6 +419,8 @@ export default function AuthForm({ mode = "login" }) {
                     data-icon={signup ? "＋" : "→"}
                     disabled={
                         busy ||
+                        !captchaToken ||
+                        (signup && !termsAccepted) ||
                         (signup && !isStrongPassword(password, email))
                     }
                     className="button-sunrise min-h-12 px-5 font-bold disabled:opacity-60"
@@ -298,6 +444,8 @@ export default function AuthForm({ mode = "login" }) {
 
                 <button
                     data-icon="↗"
+                    type="submit"
+                    disabled={busy || !captchaToken || (signup && !termsAccepted)}
                     className="button-ocean min-h-12 px-4 text-sm font-bold"
                 >
                     {t("auth.magic")}

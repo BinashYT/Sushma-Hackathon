@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import {
   Area,
@@ -22,6 +23,11 @@ import Badge from "@/components/ui/Badge";
 import EmptyState from "@/components/ui/EmptyState";
 import Toast from "@/components/ui/Toast";
 
+const LocationDensityMap = dynamic(() => import("@/components/location-density-map"), {
+  ssr: false,
+  loading: () => <div className="h-[420px] animate-pulse rounded-2xl bg-[#EEF1F6]" />,
+});
+
 const COLORS = ["#003893", "#DC143C", "#D9A43B", "#6E4B73", "#287A43", "#68737F"];
 
 export default function ModerationPage() {
@@ -36,6 +42,10 @@ export default function ModerationPage() {
   const [answers, setAnswers] = useState([]);
   const [flags, setFlags] = useState([]);
   const [profiles, setProfiles] = useState([]);
+  const [reportLocations, setReportLocations] = useState([]);
+  const [identityVerifications, setIdentityVerifications] = useState([]);
+  const [identityBusy, setIdentityBusy] = useState("");
+  const [identityReview, setIdentityReview] = useState(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [toast, setToast] = useState("");
@@ -68,19 +78,23 @@ export default function ModerationPage() {
   }, [supabase]);
 
   async function refreshData() {
-    const [reportResult, questionResult, answerResult, flagResult, profileResult] = await Promise.all([
+    const [reportResult, questionResult, answerResult, flagResult, profileResult, locationResult, identityResult] = await Promise.all([
       supabase.from("reports").select("*").order("created_at", { ascending: false }),
       supabase.from("questions").select("*").order("created_at", { ascending: false }),
       supabase.from("answers").select("*").order("created_at", { ascending: false }),
       supabase.from("flags").select("*").order("created_at", { ascending: false }),
       supabase.from("profiles").select("id,username,display_name,avatar_url,role,created_at").order("created_at", { ascending: false }),
+      supabase.from("report_locations").select("*").order("created_at", { ascending: false }),
+      supabase.from("identity_verifications").select("*").order("created_at", { ascending: false }),
     ]);
     setReports(reportResult.data || []);
     setQuestions(questionResult.data || []);
     setAnswers(answerResult.data || []);
     setFlags(flagResult.data || []);
     setProfiles(profileResult.data || []);
-    const firstError = [reportResult, questionResult, answerResult, flagResult, profileResult].find(item => item.error);
+    setReportLocations(locationResult.data || []);
+    setIdentityVerifications(identityResult.data || []);
+    const firstError = [reportResult, questionResult, answerResult, flagResult, profileResult, locationResult, identityResult].find(item => item.error);
     if (firstError?.error) setError(firstError.error.message);
   }
 
@@ -144,6 +158,86 @@ export default function ModerationPage() {
     setToast(t("admin.actionSaved"));
   }
 
+  async function openIdentityDocument(verification) {
+    window.open(
+      `/api/identity-document?user_id=${encodeURIComponent(verification.user_id)}&side=front`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  }
+
+  async function openIdentityBackDocument(verification) {
+    if (!verification.document_back_path) return;
+    window.open(
+      `/api/identity-document?user_id=${encodeURIComponent(verification.user_id)}&side=back`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  }
+
+  async function reviewIdentity(verification, status) {
+    if (role !== "admin" || !identityReview) return;
+    setError("");
+    const fullName = identityReview.fullName.trim();
+    const dateOfBirth = identityReview.dateOfBirth || null;
+    const documentNumber = identityReview.documentNumber.trim();
+    const nationality = identityReview.nationality.trim();
+    const rejectionReason = identityReview.rejectionReason.trim();
+
+    if (status === "verified" && !fullName) {
+      setError(t("identity.fullNameRequired"));
+      return;
+    }
+    if (status === "verified" && (!dateOfBirth || !documentNumber || !nationality)) {
+      setError(t("identity.allFieldsRequired"));
+      return;
+    }
+    if (status === "verified" && !/^(20\d{2})-(0[1-9]|1[0-2])-((0[1-9])|([12]\d)|(3[12]))$/.test(dateOfBirth)) {
+      setError(t("identity.bsDateFormat"));
+      return;
+    }
+    if (status === "verified" && Number(dateOfBirth.slice(0, 4)) > 2080) {
+      setError(t("identity.guardianRequired"));
+      return;
+    }
+    if (status === "rejected" && !rejectionReason) {
+      setError(t("identity.rejectionReasonRequired"));
+      return;
+    }
+
+    setIdentityBusy(verification.user_id);
+    const { error: reviewError } = await supabase.rpc("review_identity_verification", {
+      p_user_id: verification.user_id,
+      p_status: status,
+      p_full_name: fullName,
+      p_date_of_birth: dateOfBirth,
+      p_document_number: documentNumber,
+      p_nationality: nationality,
+      p_rejection_reason: rejectionReason,
+    });
+    setIdentityBusy("");
+    if (reviewError) {
+      setError(reviewError.message);
+      return;
+    }
+    setIdentityVerifications(items => items.map(item =>
+      item.user_id === verification.user_id
+        ? {
+            ...item,
+            status,
+            verified_full_name: fullName || item.verified_full_name,
+            verified_date_of_birth: dateOfBirth,
+            verified_document_number: documentNumber || item.verified_document_number,
+            verified_nationality: nationality || item.verified_nationality,
+            rejection_reason: rejectionReason || null,
+            reviewed_at: new Date().toISOString(),
+          }
+        : item
+    ));
+    setIdentityReview(null);
+    setToast(t("admin.actionSaved"));
+  }
+
   const statusCount = useMemo(() => {
     const statusLabels = {
       open: t("admin.open"),
@@ -182,6 +276,26 @@ export default function ModerationPage() {
       };
     });
   }, [reports, lang]);
+
+  const locationDensityData = useMemo(() => {
+    const reportTypes = new Map(reports.map(report => [report.id, report.scam_type || "other"]));
+    return reportLocations
+      .filter(location => Number.isFinite(location.latitude) && Number.isFinite(location.longitude))
+      .map(location => ({
+        ...location,
+        scam_type: reportTypes.get(location.report_id) || "other",
+      }));
+  }, [reports, reportLocations]);
+
+  const locationTypeCount = useMemo(() => {
+    const counts = locationDensityData.reduce((acc, location) => {
+      acc[location.scam_type] = (acc[location.scam_type] || 0) + 1;
+      return acc;
+    }, {});
+    return Object.entries(counts)
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value);
+  }, [locationDensityData]);
 
   const filteredReports = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -227,6 +341,8 @@ export default function ModerationPage() {
   const tabs = [
     ["overview", t("admin.overview")],
     ["reports", t("admin.reports")],
+    ["locations", t("admin.locations")],
+    ["identity", t("admin.identity")],
     ["flags", t("admin.flags")],
     ["users", t("admin.users")],
     ["questions", t("admin.questions")],
@@ -375,6 +491,227 @@ export default function ModerationPage() {
               ) : <EmptyState title={t("admin.noReports")} icon="!" />}
             </div>
           </section>
+        )}
+
+        {activeTab === "locations" && (
+          <section className="mt-6 grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(280px,.7fr)]">
+            <div className="overflow-hidden rounded-[20px] border border-[#E0E6F0] bg-white p-3">
+              {locationDensityData.length ? (
+                <LocationDensityMap locations={locationDensityData} />
+              ) : (
+                <div className="grid h-[420px] place-items-center rounded-2xl bg-[#F7F9FD] px-6 text-center text-sm text-[#68737F]">
+                  {t("admin.noLocations")}
+                </div>
+              )}
+            </div>
+            <aside className="rounded-[20px] border border-[#E0E6F0] bg-white p-5">
+              <h2 className="font-bold text-[#17253A]">{t("admin.locationDensity")}</h2>
+              <b className="mt-4 block text-4xl text-[#DC143C]">{locationDensityData.length}</b>
+              <p className="mt-1 text-sm text-[#68737F]">{t("admin.locationReports")}</p>
+              <div className="mt-6 h-[280px]">
+                {locationTypeCount.length ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={locationTypeCount} layout="vertical" margin={{ top: 0, right: 8, left: 8, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#EDF0F6" horizontal={false} />
+                      <XAxis type="number" allowDecimals={false} tick={{ fill: "#68737F", fontSize: 11 }} axisLine={false} tickLine={false} />
+                      <YAxis type="category" dataKey="name" width={105} tick={{ fill: "#68737F", fontSize: 10 }} axisLine={false} tickLine={false} />
+                      <Tooltip />
+                      <Bar dataKey="value" fill="#DC143C" radius={[0, 8, 8, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="grid h-full place-items-center text-sm text-[#68737F]">{t("admin.noLocations")}</div>
+                )}
+              </div>
+            </aside>
+          </section>
+        )}
+
+        {activeTab === "identity" && role === "admin" && (
+          <section className="mt-6">
+            <div className="mb-4 rounded-[20px] border border-[#E0E6F0] bg-white p-4">
+              <h2 className="font-bold text-[#17253A]">{t("identity.queue")}</h2>
+              <p className="mt-1 text-sm text-[#68737F]">{t("identity.queueDesc")}</p>
+            </div>
+            <div className="overflow-hidden rounded-[20px] border border-[#E0E6F0] bg-white">
+              {identityVerifications.length ? (
+                <div className="divide-y divide-[#EDF0F6]">
+                  {identityVerifications.map((verification) => {
+                    const profile = profiles.find(item => item.id === verification.user_id);
+                    return (
+                      <article key={verification.user_id} className="p-5">
+                        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Badge tone={verification.status === "verified" ? "verified" : "status"}>
+                                {verification.status === "verified"
+                                  ? t("identity.verified")
+                                  : verification.status === "rejected"
+                                    ? t("identity.rejected")
+                                    : t("identity.pending")}
+                              </Badge>
+                              <Badge tone="type">{verification.document_type.replaceAll("_", " ")}</Badge>
+                            </div>
+                            <h3 className="mt-3 font-bold text-[#17253A]">
+                              {profile?.display_name || t("common.user")}
+                              {profile?.username ? ` @${profile.username}` : ""}
+                            </h3>
+                            <p className="mt-1 text-xs text-[#68737F]">
+                              {verification.original_filename || t("identity.document")} · {new Date(verification.created_at).toLocaleString()}
+                            </p>
+                            {verification.status === "verified" && (
+                              <div className="mt-3 grid gap-1 text-sm text-[#68737F] sm:grid-cols-2">
+                                {verification.verified_full_name && <span><b>{t("identity.adminFullName")}:</b> {verification.verified_full_name}</span>}
+                                {verification.verified_date_of_birth && <span><b>{t("identity.adminDob")}:</b> {verification.verified_date_of_birth}</span>}
+                                {verification.verified_document_number && <span><b>{t("identity.adminDocumentNumber")}:</b> {verification.verified_document_number}</span>}
+                                {verification.verified_nationality && <span><b>{t("identity.adminNationality")}:</b> {verification.verified_nationality}</span>}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button type="button" onClick={() => openIdentityDocument(verification)} className="button-ocean min-h-11 px-4 text-sm font-bold">
+                              {t("identity.viewDocument")}
+                            </button>
+                            {verification.document_back_path && (
+                              <button type="button" onClick={() => openIdentityBackDocument(verification)} className="min-h-11 rounded-full border border-[#C9D5E8] px-4 text-sm font-bold text-[#003893]">
+                                {t("identity.viewDocumentBack")}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setIdentityReview({
+                                userId: verification.user_id,
+                                fullName: verification.verified_full_name || "",
+                                dateOfBirth: verification.verified_date_of_birth || "",
+                                documentNumber: verification.verified_document_number || "",
+                                nationality: verification.verified_nationality || "",
+                                rejectionReason: verification.rejection_reason || "",
+                              })}
+                              className="min-h-11 rounded-full border border-[#DDE3EE] px-4 text-sm font-bold text-[#003893]"
+                            >
+                              {t("identity.review")}
+                            </button>
+                          </div>
+                        </div>
+                        {identityReview?.userId === verification.user_id && (
+                          <form
+                            onSubmit={(event) => event.preventDefault()}
+                            className="mt-5 grid gap-4 rounded-[18px] border border-[#DDE3EE] bg-[#F8FAFD] p-4 md:p-5"
+                          >
+                            <div>
+                              <h4 className="font-bold text-[#17253A]">{t("identity.reviewDetails")}</h4>
+                              <p className="mt-1 text-xs leading-5 text-[#68737F]">{t("identity.reviewDetailsDesc")}</p>
+                            </div>
+                            <div className="grid gap-4 md:grid-cols-2">
+                              <label className="grid gap-2 text-sm font-bold">
+                                {t("identity.adminFullName")}
+                                <input
+                                  value={identityReview.fullName}
+                                  onChange={(event)=>setIdentityReview(review=>({...review,fullName:event.target.value}))}
+                                  required
+                                  maxLength={120}
+                                  className="min-h-12 rounded-xl border border-[#CDD6E5] bg-white px-4 font-normal outline-none focus:border-[#003893]"
+                                />
+                              </label>
+                              <label className="grid gap-2 text-sm font-bold">
+                                {t("identity.adminDob")}
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  placeholder="2082-10-15"
+                                  pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}"
+                                  value={identityReview.dateOfBirth}
+                                  onChange={(event)=>setIdentityReview(review=>({...review,dateOfBirth:event.target.value}))}
+                                  required
+                                  className="min-h-12 rounded-xl border border-[#CDD6E5] bg-white px-4 font-normal outline-none focus:border-[#003893]"
+                                />
+                              </label>
+                              <label className="grid gap-2 text-sm font-bold">
+                                {t("identity.adminDocumentNumber")}
+                                <input
+                                  value={identityReview.documentNumber}
+                                  onChange={(event)=>setIdentityReview(review=>({...review,documentNumber:event.target.value}))}
+                                  required
+                                  maxLength={80}
+                                  className="min-h-12 rounded-xl border border-[#CDD6E5] bg-white px-4 font-normal outline-none focus:border-[#003893]"
+                                />
+                              </label>
+                              <label className="grid gap-2 text-sm font-bold">
+                                {t("identity.adminNationality")}
+                                <input
+                                  value={identityReview.nationality}
+                                  onChange={(event)=>setIdentityReview(review=>({...review,nationality:event.target.value}))}
+                                  required
+                                  maxLength={80}
+                                  className="min-h-12 rounded-xl border border-[#CDD6E5] bg-white px-4 font-normal outline-none focus:border-[#003893]"
+                                />
+                              </label>
+                            </div>
+                            {/^[0-9]{4}-/.test(identityReview.dateOfBirth) &&
+                              Number(identityReview.dateOfBirth.slice(0, 4)) > 2080 && (
+                              <div className="rounded-xl border border-[#F1C4CE] bg-[#FFF5F7] p-3 text-sm text-[#A81832]">
+                                <b>{t("identity.guardianRequired")}</b>
+                              </div>
+                            )}
+                            <label className="grid gap-2 text-sm font-bold">
+                              {t("identity.rejectionReason")}
+                              <textarea
+                                value={identityReview.rejectionReason}
+                                onChange={(event)=>setIdentityReview(review=>({...review,rejectionReason:event.target.value}))}
+                                rows={3}
+                                maxLength={500}
+                                placeholder={t("identity.rejectionReasonPlaceholder")}
+                                className="rounded-xl border border-[#CDD6E5] bg-white px-4 py-3 font-normal outline-none focus:border-[#003893]"
+                              />
+                            </label>
+                            <div className="flex flex-wrap justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setIdentityReview(null)}
+                                className="min-h-11 rounded-full border border-[#DDE3EE] px-4 text-sm font-bold text-[#68737F]"
+                              >
+                                {t("common.close")}
+                              </button>
+                              {verification.status !== "rejected" && (
+                                <button
+                                  type="button"
+                                  disabled={identityBusy === verification.user_id}
+                                  onClick={() => reviewIdentity(verification, "rejected")}
+                                  className="min-h-11 rounded-full bg-[#FDE8EC] px-5 text-sm font-bold text-[#A81832] disabled:opacity-60"
+                                >
+                                  {t("identity.reject")}
+                                </button>
+                              )}
+                              {verification.status !== "verified" && (
+                                <button
+                                  type="button"
+                                  disabled={
+                                    identityBusy === verification.user_id ||
+                                    (identityReview?.dateOfBirth &&
+                                      Number(identityReview.dateOfBirth.slice(0, 4)) > 2080)
+                                  }
+                                  onClick={() => reviewIdentity(verification, "verified")}
+                                  className="button-mint min-h-11 px-5 text-sm font-bold disabled:opacity-60"
+                                >
+                                  {t("identity.approve")}
+                                </button>
+                              )}
+                            </div>
+                          </form>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <EmptyState title={t("identity.noRequests")} icon="✓" />
+              )}
+            </div>
+          </section>
+        )}
+
+        {activeTab === "identity" && role !== "admin" && (
+          <div className="mt-6"><EmptyState title={t("admin.accessRequired")} actionLabel={t("common.back")} actionHref="/" icon="!" /></div>
         )}
 
         {activeTab === "flags" && (

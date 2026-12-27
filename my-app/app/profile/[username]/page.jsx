@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n/LanguageProvider";
 import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
 import { CardSkeleton } from "@/components/ui/Skeleton";
+import ShareProfileReport from "@/components/share-profile-report";
 
 export default function PublicProfilePage({ params }) {
   const { t } = useT();
@@ -69,6 +70,12 @@ export default function PublicProfilePage({ params }) {
             {profile.bio && <p className="mt-3 max-w-2xl text-sm leading-7 text-[#5F646B]">{profile.bio}</p>}
           </div>
           {ownProfile && <Link href="/profile/setup" className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#BFC9DD] bg-white px-5 text-sm font-bold text-[#003893]">{t("profile.setup")}</Link>}
+          <ShareProfileReport
+            title={profile.display_name}
+            text={`@${profile.username} — ${profile.bio || t("profile.communityMember")}`}
+            label="profile"
+            compact
+          />
         </div>
         <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-[#E8DED5] bg-[#E8DED5] sm:max-w-md">
           <div className="bg-white px-4 py-4 text-center"><b className="block text-xl text-[#003893]">{reports.length}</b><span className="text-xs text-[#68737F]">{t("profile.posts")}</span></div>

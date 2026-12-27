@@ -1,6 +1,11 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { dictionary } from "./dictionary";
 
 const LANGUAGE_KEY = "cyber-chautari-language";
@@ -12,26 +17,28 @@ const LanguageContext = createContext({
   t: (key) => dictionary.ne[key] || key,
 });
 
-export function LanguageProvider({ children }) {
-  const [lang, setLangState] = useState("ne");
+export function LanguageProvider({ children, initialLocale = "ne" }) {
+  const [lang, setLangState] = useState(initialLocale);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(LANGUAGE_KEY);
-    const next = saved === "en" ? "en" : "ne";
-    setLangState(next);
-    document.documentElement.lang = next;
-    document.documentElement.dataset.language = next;
+    const saved = "ne";
+    window.localStorage.setItem(LANGUAGE_KEY, saved);
+    document.cookie = `${LANGUAGE_KEY}=${saved}; path=/; max-age=31536000; samesite=lax`;
+    setLangState(saved);
     setMounted(true);
+    document.documentElement.lang = saved;
+    document.documentElement.dataset.language = saved;
 
     function syncLanguage(event) {
-      if (event.key && event.key !== LANGUAGE_KEY) return;
-      const nextLanguage =
+      if (event.type === "storage" && event.key && event.key !== LANGUAGE_KEY) {
+        return;
+      }
+      const next =
         window.localStorage.getItem(LANGUAGE_KEY) === "en" ? "en" : "ne";
-      setLangState(nextLanguage);
-      document.documentElement.lang = nextLanguage;
-      document.documentElement.dataset.language = nextLanguage;
-      setMounted(true);
+      setLangState(next);
+      document.documentElement.lang = next;
+      document.documentElement.dataset.language = next;
     }
 
     window.addEventListener("storage", syncLanguage);
@@ -42,10 +49,15 @@ export function LanguageProvider({ children }) {
     };
   }, []);
 
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dataset.language = lang;
+  }, [lang]);
+
   function setLang(next) {
     const value = next === "en" ? "en" : "ne";
     window.localStorage.setItem(LANGUAGE_KEY, value);
-    setLangState(value);
+    document.cookie = `${LANGUAGE_KEY}=${value}; path=/; max-age=31536000; samesite=lax`;
     document.documentElement.lang = value;
     document.documentElement.dataset.language = value;
     window.dispatchEvent(new Event(LANGUAGE_EVENT));

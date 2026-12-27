@@ -25,6 +25,34 @@ html[data-language="en"] body {
   font-family: var(--font-plus-jakarta), Arial, sans-serif;
 }
 
+.leaflet-container {
+  background: #EEF3FA;
+  font-family: inherit;
+}
+
+.leaflet-container .density-tooltip {
+  border: 1px solid rgba(220, 214, 206, 0.9);
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(27, 63, 117, 0.16);
+  padding: 11px 13px;
+}
+
+.leaflet-container .density-tooltip::before {
+  border-top-color: rgba(220, 214, 206, 0.9);
+}
+
+.leaflet-control-zoom {
+  overflow: hidden;
+  border: 1px solid #DDE3EE !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 20px rgba(27, 63, 117, 0.12) !important;
+}
+
+.leaflet-control-zoom a {
+  color: #003893 !important;
+  border-bottom-color: #E5E7EB !important;
+}
+
 h1, h2, h3, h4 {
   text-wrap: balance;
 }
@@ -125,7 +153,7 @@ button:not(:disabled),
 button:not(:disabled)::before,
 .action-button::before,
 .action-link::before {
-  content: attr(data-icon, "✦");
+  content: attr(data-icon);
   display: inline-grid;
   width: 1.55rem;
   height: 1.55rem;
@@ -146,7 +174,8 @@ button:not(:disabled)::before,
 button[data-icon=""]::before,
 .action-button[data-icon=""]::before,
 .action-link[data-icon=""]::before {
-  content: "✦";
+  content: none;
+  display: none;
 }
 
 button:not(:disabled):hover,

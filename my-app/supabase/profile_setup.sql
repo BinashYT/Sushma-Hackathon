@@ -61,6 +61,23 @@ create trigger profiles_set_updated_at
 before update on public.profiles
 for each row execute function public.handle_profile_updated();
 
+create or replace function public.prevent_profile_role_escalation()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.role is distinct from old.role
+     and coalesce(current_setting('app.allow_profile_role_change', true), '') <> 'true'
+  then
+    raise exception 'Role changes require the admin role-management function';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_prevent_role_escalation on public.profiles;
+create trigger profiles_prevent_role_escalation
+before update on public.profiles
+for each row execute function public.prevent_profile_role_escalation();
+
 -- Existing profiles can edit only their own row.
 do $$ begin
   create policy "users update own profile" on public.profiles

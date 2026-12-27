@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useT } from "@/lib/i18n/LanguageProvider";
 
 export default function SiteFooter() {
@@ -28,7 +29,13 @@ export default function SiteFooter() {
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_.7fr_.8fr_1fr]">
           <div>
             <Link href="/" className="flex min-h-11 items-center gap-3" aria-label={t("brand.name")}>
-              <span className="grid h-12 w-12 place-items-center rounded-[14px] border border-white/10 bg-[#003893] text-lg font-bold shadow-[0_12px_30px_rgba(0,0,0,.18)]">चौ</span>
+              <Image
+                src="/cyber-chautari-mark-dark.png"
+                alt=""
+                width={48}
+                height={48}
+                className="h-12 w-12 rounded-[14px] object-cover shadow-[0_12px_30px_rgba(0,0,0,.18)]"
+              />
               <span><strong className="block text-lg">{t("brand.name")}</strong><small className="mt-1 block text-xs text-[#CBD4E2]">{t("brand.tagline")}</small></span>
             </Link>
             <p className="mt-5 max-w-sm text-sm leading-7 text-[#CBD4E2]">{t("footer.description")}</p>
@@ -51,9 +58,9 @@ export default function SiteFooter() {
 
           <div>
             <b className="mb-3 block text-sm text-[#F5A6B7]">{t("footer.needHelp")}</b>
-            <a href="tel:1145" className="group flex min-h-16 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 transition hover:border-white/20 hover:bg-white/[0.07]">
+            <a href="tel:015319044" className="group flex min-h-16 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 transition hover:border-white/20 hover:bg-white/[0.07]">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#DC143C] text-lg" aria-hidden="true">☎</span>
-              <span><small className="block text-xs text-[#CBD4E2]">{t("footer.helplineText")}</small><strong className="mt-1 block text-lg">1145</strong></span>
+              <span><small className="block text-xs text-[#CBD4E2]">{t("footer.helplineText")}</small><strong className="mt-1 block text-lg">01-5319044</strong></span>
             </a>
             <a href="https://cyberbureau.gov.np" target="_blank" rel="noreferrer" className="mt-3 flex min-h-11 items-center text-sm font-semibold text-[#EEF2F8] underline decoration-[#F5A6B7]/40 underline-offset-4 hover:text-white">
               {t("footer.cyberHelp")} <span className="ml-2" aria-hidden="true">↗</span>
@@ -65,6 +72,7 @@ export default function SiteFooter() {
           <p>© 2026 {t("footer.copyright")}. {t("footer.sponsor")}</p>
           <div className="flex flex-wrap gap-5">
             <Link className="min-h-11 content-center hover:text-white" href="/about">{t("nav.about")}</Link>
+            <Link className="min-h-11 content-center hover:text-white" href="/terms">Terms</Link>
             <button
               type="button"
               data-icon=""

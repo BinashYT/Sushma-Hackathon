@@ -9,11 +9,18 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/material": "^9.6.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^1.96.0",
     "next": "latest",
+    "qrcode": "^1.5.4",
     "react": "latest",
     "react-dom": "latest",
+    "react-leaflet": "^5.0.0",
     "recharts": "^3.11.3"
   },
   "devDependencies": {

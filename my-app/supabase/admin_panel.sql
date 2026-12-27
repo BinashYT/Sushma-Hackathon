@@ -21,6 +21,8 @@ begin
     raise exception 'Invalid role';
   end if;
 
+  perform set_config('app.allow_profile_role_change', 'true', true);
+
   update public.profiles
   set role = new_role, updated_at = now()
   where id = target_user_id;

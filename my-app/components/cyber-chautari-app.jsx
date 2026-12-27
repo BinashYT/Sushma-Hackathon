@@ -38,6 +38,33 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import {
+  ArrowRight,
+  Bookmark,
+  BriefcaseBusiness,
+  CheckCheck,
+  Circle,
+  EyeOff,
+  FolderCopy,
+  HeartHandshake,
+  Headphones,
+  LayoutGrid,
+  Link as LinkIcon,
+  Lock,
+  Megaphone,
+  MessageCircle,
+  Plus,
+  Save,
+  Send,
+  Shield,
+  ShieldCheck,
+  ShoppingBag,
+  UserRoundCog,
+  WalletCards,
+  X,
+  Flag,
+  Users,
+} from "lucide-react";
 
 const COLORS = {
   gray: "#ebe9e9",
@@ -150,20 +177,43 @@ const initialForm = {
 };
 
 function MaterialSymbol({ name, size = 20, filled = false, sx = {} }) {
+  const icons = {
+    link: LinkIcon,
+    person_alert: UserRoundCog,
+    account_balance_wallet: WalletCards,
+    work_outline: BriefcaseBusiness,
+    shopping_bag: ShoppingBag,
+    campaign: Megaphone,
+    dynamic_feed: LayoutGrid,
+    add: Plus,
+    close: X,
+    shield_with_heart: HeartHandshake,
+    bookmark: Bookmark,
+    bookmark_border: Bookmark,
+    visibility_off: EyeOff,
+    lock: Lock,
+    fact_check: CheckCheck,
+    arrow_forward: ArrowRight,
+    privacy_tip: ShieldCheck,
+    send: Send,
+    shield: Shield,
+    forum: MessageCircle,
+    save: Save,
+    report: Flag,
+    groups_2: Users,
+    folder_copy: FolderCopy,
+    support_agent: Headphones,
+  };
+  const Icon = icons[name] || Circle;
+
   return (
-    <Box
-      component="span"
-      className="material-symbols-rounded"
+    <Icon
       aria-hidden="true"
-      sx={{
-        fontSize: size,
-        lineHeight: 1,
-        fontVariationSettings: `'FILL' ${filled ? 1 : 0}, 'wght' 450, 'GRAD' 0, 'opsz' 24`,
-        ...sx,
-      }}
-    >
-      {name}
-    </Box>
+      size={size}
+      fill={filled ? "currentColor" : "none"}
+      strokeWidth={1.8}
+      style={sx}
+    />
   );
 }
 

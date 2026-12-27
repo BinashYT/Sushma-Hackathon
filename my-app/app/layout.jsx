@@ -1,4 +1,5 @@
 import "./globals.css";
+import "leaflet/dist/leaflet.css";
 import { Suspense } from "react";
 import localFont from "next/font/local";
 import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
@@ -30,8 +31,21 @@ const plusJakartaSans = localFont({
 });
 
 export const metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
   title: "Cyber Chautari | साइबर चौतारी",
   description: "साइबर चौतारी - नेपालका लागि सामुदायिक स्क्याम चेतावनी मंच",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48 64x64 128x128 256x256" },
+      { url: "/cyber-chautari-mark.png", type: "image/png", sizes: "768x768" },
+    ],
+    apple: "/cyber-chautari-mark.png",
+  },
+  openGraph: {
+    title: "Cyber Chautari | साइबर चौतारी",
+    description: "साइबर चौतारी - नेपालका लागि सामुदायिक स्क्याम चेतावनी मंच",
+    images: [{ url: "/cyber-chautari-logo.png", width: 2172, height: 724, alt: "Cyber Chautari" }],
+  },
 };
 
 export default function RootLayout({ children }) {

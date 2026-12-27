@@ -20,6 +20,11 @@ export default function ProfileSetupPage() {
   const [bio, setBio] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [avatarFile, setAvatarFile] = useState(null);
+  const [identityFile, setIdentityFile] = useState(null);
+  const [identityBackFile, setIdentityBackFile] = useState(null);
+  const [identityType, setIdentityType] = useState("citizenship");
+  const [identityVerification, setIdentityVerification] = useState(null);
+  const [identityBusy, setIdentityBusy] = useState(false);
 
   useEffect(() => {
     const supabase = createClient();
@@ -43,6 +48,10 @@ export default function ProfileSetupPage() {
         setDisplayName(data.user.user_metadata?.display_name || data.user.user_metadata?.full_name || data.user.user_metadata?.name || "");
         setAvatarUrl(data.user.user_metadata?.avatar_url || data.user.user_metadata?.picture || "");
       }
+      const { data: verificationRows } = await supabase.rpc("get_own_identity_status");
+      const verification = Array.isArray(verificationRows) ? verificationRows[0] : verificationRows;
+      setIdentityVerification(verification || null);
+      if (verification?.document_type) setIdentityType(verification.document_type);
       setLoading(false);
     });
   }, [router]);
@@ -61,6 +70,95 @@ export default function ProfileSetupPage() {
     setError("");
     setAvatarFile(file);
     setAvatarUrl(URL.createObjectURL(file));
+  }
+
+  async function submitIdentityVerification(event) {
+    event.preventDefault();
+    setError("");
+    setToast("");
+
+    if (!identityFile) {
+      setError(t("identity.documentRequired"));
+      return;
+    }
+    if (
+      ["citizenship", "license"].includes(identityType) &&
+      !identityBackFile
+    ) {
+      setError(t("identity.backDocumentRequired"));
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(identityFile.type)) {
+      setError(t("identity.documentFormat"));
+      return;
+    }
+    if (identityFile.size > 10 * 1024 * 1024) {
+      setError(t("identity.documentSize"));
+      return;
+    }
+
+    setIdentityBusy(true);
+    const supabase = createClient();
+    const extension = identityFile.name.split(".").pop()?.toLowerCase() || "pdf";
+    const path = `${userId}/${identityType}-${Date.now()}.${extension}`;
+    const { error: uploadError } = await supabase.storage
+      .from("identity-documents")
+      .upload(path, identityFile, {
+        upsert: false,
+        contentType: identityFile.type,
+      });
+    if (uploadError) {
+      setError(uploadError.message);
+      setIdentityBusy(false);
+      return;
+    }
+
+    let backPath = null;
+    if (["citizenship", "license"].includes(identityType) && identityBackFile) {
+      if (
+        !["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(identityBackFile.type) ||
+        identityBackFile.size > 10 * 1024 * 1024
+      ) {
+        setError(t("identity.backDocumentInvalid"));
+        setIdentityBusy(false);
+        await supabase.storage.from("identity-documents").remove([path]);
+        return;
+      }
+      const backExtension = identityBackFile.name.split(".").pop()?.toLowerCase() || "pdf";
+      backPath = `${userId}/${identityType}-back-${Date.now()}.${backExtension}`;
+      const { error: backUploadError } = await supabase.storage
+        .from("identity-documents")
+        .upload(backPath, identityBackFile, {
+          upsert: false,
+          contentType: identityBackFile.type,
+        });
+      if (backUploadError) {
+        setError(backUploadError.message);
+        setIdentityBusy(false);
+        await supabase.storage.from("identity-documents").remove([path]);
+        return;
+      }
+    }
+
+    const { data, error: verificationError } = await supabase.rpc(
+      "submit_identity_verification",
+      {
+        p_document_type: identityType,
+        p_document_path: path,
+        p_document_back_path: backPath,
+        p_original_filename: identityFile.name,
+      }
+    );
+
+    setIdentityBusy(false);
+    if (verificationError) {
+      setError(verificationError.message);
+      return;
+    }
+    setIdentityVerification(data);
+    setIdentityFile(null);
+    setIdentityBackFile(null);
+    setToast(t("identity.submitted"));
   }
 
   async function submit(event) {
@@ -155,6 +253,85 @@ export default function ProfileSetupPage() {
           {busy ? t("profile.saving") : t("profile.save")}
         </button>
       </form>
+      <section className="mt-6 rounded-[24px] border border-[#E8DED5] bg-white p-5 shadow-[0_14px_36px_rgba(72,58,45,.07)] md:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-[#DC143C]">{t("identity.eyebrow")}</p>
+            <h2 className="mt-1 text-xl font-bold text-[#003893]">{t("identity.title")}</h2>
+          </div>
+          {identityVerification && (
+            <span className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${
+              identityVerification.status === "verified"
+                ? "bg-[#E8F6ED] text-[#287A43]"
+                : identityVerification.status === "rejected"
+                  ? "bg-[#FDE8EC] text-[#A81832]"
+                  : "bg-[#FFF3D8] text-[#8A6508]"
+            }`}>
+              {identityVerification.status === "verified"
+                ? t("identity.verified")
+                : identityVerification.status === "rejected"
+                  ? t("identity.rejected")
+                  : t("identity.pending")}
+            </span>
+          )}
+        </div>
+        <p className="mt-3 text-sm leading-6 text-[#68737F]">{t("identity.description")}</p>
+
+        {identityVerification?.status === "rejected" && identityVerification.rejection_reason && (
+          <div className="mt-4 rounded-xl border border-[#F1C4CE] bg-[#FFF5F7] p-3 text-sm text-[#A81832]">
+            <b>{t("identity.rejectionReason")}:</b> {identityVerification.rejection_reason}
+          </div>
+        )}
+
+        {identityVerification?.status !== "verified" && (
+          <form onSubmit={submitIdentityVerification} className="mt-5 grid gap-4">
+            <label className="grid gap-2 text-sm font-bold">
+              {t("identity.documentType")}
+              <select
+                value={identityType}
+                onChange={(event)=>setIdentityType(event.target.value)}
+                disabled={identityBusy || identityVerification?.status === "pending"}
+                className="min-h-12 rounded-xl border border-[#DDD3C8] bg-white px-4 font-normal"
+              >
+                <option value="birth_certificate">{t("identity.birthCertificate")}</option>
+                <option value="citizenship">{t("identity.citizenship")}</option>
+                <option value="license">{t("identity.license")}</option>
+              </select>
+            </label>
+            <label className="grid gap-2 text-sm font-bold">
+              {["citizenship", "license"].includes(identityType)
+                ? t("identity.documentFront")
+                : t("identity.document")}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,application/pdf"
+                onChange={(event)=>setIdentityFile(event.target.files?.[0] || null)}
+                disabled={identityBusy || identityVerification?.status === "pending"}
+                className="min-h-12 rounded-xl border border-[#DDD3C8] px-3 py-2 text-sm font-normal"
+              />
+            </label>
+            {["citizenship", "license"].includes(identityType) && (
+              <label className="grid gap-2 text-sm font-bold">
+                {t("identity.documentBack")}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                  onChange={(event)=>setIdentityBackFile(event.target.files?.[0] || null)}
+                  disabled={identityBusy || identityVerification?.status === "pending"}
+                  className="min-h-12 rounded-xl border border-[#DDD3C8] px-3 py-2 text-sm font-normal"
+                />
+              </label>
+            )}
+            <button
+              data-icon="◆"
+              disabled={identityBusy || identityVerification?.status === "pending"}
+              className="button-ocean min-h-12 px-5 font-bold disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {identityBusy ? t("identity.submitting") : identityVerification?.status === "pending" ? t("identity.pending") : t("identity.submit")}
+            </button>
+          </form>
+        )}
+      </section>
       <Toast message={toast} onClose={() => setToast("")} />
     </div>
   );
